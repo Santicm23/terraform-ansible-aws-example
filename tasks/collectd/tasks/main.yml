@@ -1,0 +1,10 @@
+---
+# tasks file for collectd
+
+- name: Include installation tasks
+  include_tasks: install.yml
+  when: collectd_state == 'present'
+
+- name: Include removal tasks
+  include_tasks: remove.yml
+  when: collectd_state == 'absent'

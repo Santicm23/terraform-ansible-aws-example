@@ -1,0 +1,9 @@
+---
+# tasks file for common
+- name: Include package installation tasks
+  include_tasks: packages.yml
+  when: common_packages | length > 0
+
+- name: Include SELinux management tasks
+  include_tasks: selinux.yml
+  when: manage_selinux | bool

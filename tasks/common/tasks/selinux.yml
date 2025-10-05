@@ -1,0 +1,49 @@
+---
+- name: Check if SELinux is available
+  stat:
+      path: /etc/selinux/config
+  register: selinux_config
+
+- name: Get current SELinux status
+  command: getenforce
+  register: selinux_current_status
+  changed_when: false
+  failed_when: false
+  when: selinux_config.stat.exists
+
+- name: Display current SELinux status
+  debug:
+      msg: "Current SELinux status: {{ selinux_current_status.stdout | default('Not available') }}"
+  when: selinux_config.stat.exists
+
+- name: Disable SELinux
+  selinux:
+      state: "{{ selinux_state }}"
+  register: selinux_result
+  when:
+      - selinux_config.stat.exists
+      - selinux_current_status.stdout != "Disabled"
+
+- name: Reboot system if SELinux was changed
+  reboot:
+      msg: "Rebooting system after SELinux configuration change"
+      connect_timeout: 5
+      reboot_timeout: 300
+      pre_reboot_delay: 0
+      post_reboot_delay: 30
+      test_command: uptime
+  when:
+      - selinux_result is defined
+      - selinux_result.reboot_required | default(false)
+
+- name: Skip reboot message
+  debug:
+      msg: "SELinux is already disabled, no reboot needed"
+  when:
+      - selinux_config.stat.exists
+      - selinux_current_status.stdout == "Disabled"
+
+- name: SELinux not available message
+  debug:
+      msg: "SELinux is not available on this system"
+  when: not selinux_config.stat.exists

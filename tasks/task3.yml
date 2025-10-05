@@ -1,0 +1,7 @@
+---
+- name: Deploy collectd monitoring
+  hosts: managed_nodes
+  become: yes
+
+  roles:
+      - collectd

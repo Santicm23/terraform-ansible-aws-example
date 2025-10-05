@@ -1,0 +1,16 @@
+---
+# vars file for collectd
+
+collectd_packages_redhat:
+    - collectd
+    - collectd-write_prometheus
+
+collectd_packages_debian:
+    - collectd
+    - collectd-core
+    - collectd-utils
+
+collectd_packages_ubuntu:
+    - collectd
+    - collectd-core
+    - collectd-utils

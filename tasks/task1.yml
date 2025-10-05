@@ -1,0 +1,21 @@
+---
+- name: Print Network Interfaces for All Managed Nodes
+  hosts: managed_nodes
+  gather_facts: yes
+  
+  tasks:
+    - name: Display all network interfaces
+      debug:
+        msg: "Network interfaces on {{ ansible_hostname }}: {{ ansible_interfaces }}"
+    
+    - name: Display detailed information for each interface
+      debug:
+        msg: |
+          Interface: {{ item }}
+          IPv4 Address: {{ hostvars[inventory_hostname]['ansible_' + item].get('ipv4', {}).get('address', 'N/A') }}
+          MAC Address: {{ hostvars[inventory_hostname]['ansible_' + item].get('macaddress', 'N/A') }}
+          Status: {{ hostvars[inventory_hostname]['ansible_' + item].get('active', 'N/A') }}
+          ---
+      loop: "{{ ansible_interfaces }}"
+      when: item != 'lo'
+

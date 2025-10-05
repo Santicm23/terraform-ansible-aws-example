@@ -1,0 +1,80 @@
+---
+- name: Update apt cache (Debian/Ubuntu)
+  apt:
+      update_cache: yes
+      cache_valid_time: 3600
+  when: ansible_os_family == "Debian"
+
+- name: Set package list for RedHat family
+  set_fact:
+      collectd_packages_to_install: "{{ collectd_packages_redhat }}"
+  when: ansible_os_family == "RedHat"
+
+- name: Set package list for Debian family
+  set_fact:
+      collectd_packages_to_install: "{{ collectd_packages_debian }}"
+  when: ansible_os_family == "Debian"
+
+- name: Install collectd packages
+  package:
+      name: "{{ collectd_packages_to_install }}"
+      state: latest
+  notify: restart collectd
+
+- name: Check if write_prometheus plugin exists
+  stat:
+      path: /usr/lib/collectd/write_prometheus.so
+  register: prometheus_plugin
+
+- name: Display warning if write_prometheus plugin not found
+  debug:
+      msg: "WARNING: write_prometheus plugin not found. Metrics export may not work. Plugin path checked: /usr/lib/collectd/write_prometheus.so"
+  when: not prometheus_plugin.stat.exists
+
+- name: Ensure collectd.d directory exists
+  file:
+      path: /etc/collectd.d
+      state: directory
+      owner: root
+      group: root
+      mode: "0755"
+
+- name: Check if main collectd.conf includes collectd.d directory
+  shell: "grep -E '^[[:space:]]*Include.*collectd.d' /etc/collectd/collectd.conf || echo 'NOT_FOUND'"
+  register: include_check
+  changed_when: false
+
+- name: Add Include directive to collectd.conf if missing
+  lineinfile:
+      path: /etc/collectd/collectd.conf
+      line: 'Include "/etc/collectd.d/*.conf"'
+      insertafter: EOF
+      state: present
+  when: "'NOT_FOUND' in include_check.stdout"
+  notify: restart collectd
+
+- name: Deploy collectd prometheus plugin configuration
+  template:
+      src: prometheus.conf.j2
+      dest: "{{ collectd_prometheus_config_path }}"
+      owner: root
+      group: root
+      mode: "0644"
+  notify: restart collectd
+
+- name: Ensure collectd service is enabled and started
+  service:
+      name: collectd
+      state: started
+      enabled: yes
+
+- name: Wait for collectd to start
+  wait_for:
+      port: 9103
+      timeout: 20
+  ignore_errors: yes
+  register: port_check
+
+- name: Display port check status
+  debug:
+      msg: "Port 9103 is {{ 'OPEN' if port_check is success else 'NOT LISTENING - Check logs with: journalctl -u collectd -n 50' }}"

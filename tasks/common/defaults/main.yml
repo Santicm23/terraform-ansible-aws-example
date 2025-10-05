@@ -1,0 +1,6 @@
+---
+# defaults file for common
+common_packages: []
+
+manage_selinux: false
+selinux_state: disabled
